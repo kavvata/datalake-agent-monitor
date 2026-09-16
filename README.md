@@ -58,7 +58,7 @@ uv run datalake-agent-monitor audit --json
 version: "1"
 
 connection:
-  catalog: hive          # Trino catalog to audit
+  catalog: warehouse          # Trino catalog to audit
 
 # Naming rules — applied to all table & column names in the catalog
 naming:

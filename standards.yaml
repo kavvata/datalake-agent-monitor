@@ -18,18 +18,27 @@ version: "1"
 
 # The Trino catalog to audit (e.g. "hive", "postgres", "memory", "system")
 connection:
-  catalog: hive
+  catalog: warehouse
 
 # ----------------------------------------------------------------------------
-# Naming rules
+# Naming rules (per standard.md §3 Tables and §4 Columns / §4.1 Natureza do Dado)
 # Set any rule to false (or omit it) to disable that check.
-# reserved_blocklist: names that must never appear in the catalog.
+#
+#   required_prefix    — table names must start with this prefix ("tbl")
+#   max_terms          — max number of `_`-separated terms in the name
+#                        (tables: tbl + up to 4 terms; columns: up to 5 terms)
+#   nature_prefix      — first column term must be a 2-char data-nature
+#                        mnemonic; its `dtypes` block maps each nature to the
+#                        allowed Trino base types for columns with that prefix
+#   reserved_blocklist — names that must never appear in the catalog.
 # ----------------------------------------------------------------------------
 naming:
   table:
     lowercase_only: true
     no_spaces: true
     max_length: 64
+    required_prefix: tbl          # "tbl" prefix — fixed value indicating a model table
+    max_terms: 5                  # "tbl" + up to 4 terms
     reserved_blocklist:
       - select
       - insert
@@ -47,6 +56,51 @@ naming:
     lowercase_only: true
     no_spaces: true
     max_length: 128
+    max_terms: 5                  # e.g. ID_ASSUNTO_ATENDIMENTO
+    nature_prefix:
+      required: true
+      length: 2                   # 2-character "Natureza do Dado" mnemonic
+      allowed:
+        - nm                      # nome
+        - nu                      # numero
+        - dt                      # data
+        - ds                      # descricao
+        - vl                      # valor
+        - id                      # indicador
+        - cd                      # codigo
+        - sg                      # sigla
+        - dd                      # dia
+        - mm                      # mes
+        - aa                      # ano
+        - hr                      # hora
+        - dh                      # data_e_hora
+        - qt                      # quantidade
+        - tp                      # tipo
+        - st                      # situacao
+      # ── nature → allowed Trino base types ──────────────────────────
+      # The audit validates each column's ACTUAL Trino type against the
+      # list for its nature prefix (case-insensitive, precision ignored).
+      # Valid base types: BIGINT INTEGER SMALLINT TINYINT DOUBLE REAL DECIMAL
+      #                   VARCHAR CHAR VARBINARY DATE TIME TIMESTAMP
+      #                   TIMESTAMP WITH TIME ZONE BOOLEAN JSON
+      # Remove this block (or a nature entry) to skip the check.
+      dtypes:
+        nm: [VARCHAR, CHAR]                       # nome
+        nu: [BIGINT, INTEGER, SMALLINT, TINYINT, DECIMAL, REAL, DOUBLE]   # numero
+        dt: [DATE]                                # data
+        ds: [VARCHAR, CHAR]                       # descricao
+        vl: [DECIMAL, REAL, DOUBLE, BIGINT, INTEGER, SMALLINT]            # valor
+        id: [BOOLEAN]                             # indicador (sim/não)
+        cd: [VARCHAR, CHAR, BIGINT, INTEGER, SMALLINT, TINYINT, DECIMAL]  # codigo
+        sg: [VARCHAR, CHAR]                       # sigla
+        dd: [TINYINT, SMALLINT, INTEGER, BIGINT]  # dia
+        mm: [TINYINT, SMALLINT, INTEGER, BIGINT]  # mes
+        aa: [TINYINT, SMALLINT, INTEGER, BIGINT]  # ano
+        hr: [TIME]                                # hora
+        dh: [TIMESTAMP, "TIMESTAMP WITH TIME ZONE"]            # data_e_hora
+        qt: [TINYINT, SMALLINT, INTEGER, BIGINT, DECIMAL, REAL, DOUBLE]  # quantidade
+        tp: [VARCHAR, CHAR, BIGINT, INTEGER, SMALLINT, TINYINT, DECIMAL] # tipo
+        st: [VARCHAR, CHAR, BIGINT, INTEGER, SMALLINT, TINYINT, DECIMAL] # situacao
     reserved_blocklist:
       - select
       - from
@@ -58,7 +112,7 @@ naming:
       - and
       - or
       - not
-      - null
+      - "null"   # quoted: bare `null` is a YAML null value, not the string
 
 # ----------------------------------------------------------------------------
 # Schemas and tables to audit
@@ -74,38 +128,84 @@ naming:
 # ----------------------------------------------------------------------------
 schemas:
 
-  - name: raw
-    description: "Raw landing zone — as-loaded, no transformation"
+  - name: silver
+    description: "Camada prata do datalake"
     tables:
 
-      - name: customers
+      - name: tbl_aluno
+        description: "Student registry (illustrative, not a production schema)"
         expected_columns:
-          customer_id: BIGINT
-          first_name:  VARCHAR
-          last_name:   VARCHAR
-          email:       VARCHAR
-          created_at:  TIMESTAMP
-        primary_key: [customer_id]
-        not_null:    [customer_id, first_name, last_name]
+          cd_aluno:            BIGINT
+          ds_nome_aluno:       VARCHAR
+          sg_sexo:             VARCHAR
+          dt_nascimento:       DATE
+          cd_curso:            VARCHAR
+          ds_email:            VARCHAR
+          id_ativo:            BOOLEAN
+          ds_sistema_origem:   VARCHAR
+        primary_key: [cd_aluno]
+        not_null:    [cd_aluno, dt_nascimento, ds_sistema_origem]
 
-      - name: orders
+      - name: tbl_campus
         expected_columns:
-          order_id:    BIGINT
-          customer_id: BIGINT
-          amount:      DOUBLE
-          order_date:  DATE
-          status:      VARCHAR
-        primary_key: [order_id]
-        not_null:    [order_id, customer_id]
+          cd_campus:         INTEGER
+          ds_campus:         VARCHAR
+          ds_sistema_origem: VARCHAR
+        primary_key: [cd_campus]
+        not_null:    [cd_campus, ds_campus, ds_sistema_origem]
 
-  - name: analytics
-    description: "Derived / aggregated metrics"
-    tables:
-
-      - name: daily_sales
+      - name: tbl_curso
         expected_columns:
-          report_date: DATE
-          revenue:     DOUBLE
-          order_count: BIGINT
-        primary_key: [report_date]
-        not_null:    [report_date]
+          cd_curso:                      VARCHAR
+          cd_campus:                     INTEGER
+          ds_curso:                      VARCHAR
+          tp_curso:                      VARCHAR
+          ds_sistema_origem:             VARCHAR
+          ds_observacao_origem:          VARCHAR
+        primary_key: [cd_curso, cd_campus]
+        not_null:    [cd_curso, cd_campus, ds_curso, tp_curso, ds_sistema_origem]
+
+      - name: tbl_matriz_curso
+        expected_columns:
+          cd_matriz_curso:  INTEGER
+          cd_curso:         VARCHAR
+          ds_sistema_origem: VARCHAR
+        primary_key: [cd_matriz_curso]
+        not_null:    [cd_matriz_curso, cd_curso, ds_sistema_origem]
+
+      - name: tbl_componente
+        expected_columns:
+          cd_componente:     INTEGER
+          ds_componente:     VARCHAR
+          ds_sistema_origem: VARCHAR
+        primary_key: [cd_componente]
+        not_null:    [cd_componente, ds_componente, ds_sistema_origem]
+
+      - name: tbl_registro_academico
+        expected_columns:
+          cd_registro_academico: INTEGER
+          cd_aluno:              BIGINT
+          cd_campus:             INTEGER
+          cd_matriz_curso:       INTEGER
+          dt_colacao_grau:       DATE
+          dt_conclusao_curso:    DATE
+          dt_expedicao_diploma:  DATE
+          ds_sistema_origem:     VARCHAR
+        primary_key: [cd_registro_academico]
+        not_null:    [cd_registro_academico, cd_aluno, cd_campus, cd_matriz_curso, ds_sistema_origem]
+
+      - name: tbl_historico_disciplina
+        expected_columns:
+          cd_historico_disciplina: INTEGER
+          cd_registro_academico:   INTEGER
+          cd_componente:           INTEGER
+          cd_situacao_historico:   INTEGER
+          ds_resultado:            VARCHAR
+          nu_carga_horaria:        DOUBLE
+          vl_nota:                 DOUBLE
+          vl_frequencia:           DOUBLE
+          ds_observacao:           VARCHAR
+          nu_disciplina_curso:     BIGINT
+          ds_sistema_origem:       VARCHAR
+        primary_key: [cd_historico_disciplina]
+        not_null:    [cd_historico_disciplina, cd_registro_academico, cd_componente, cd_situacao_historico, ds_sistema_origem]
