@@ -99,6 +99,8 @@ def _ident(name: str) -> str:
 
 def _validate_name(name: str, rules: dict[str, Any]) -> list[str]:
     """Return a list of violation reasons for *name* under *rules* (empty = OK)."""
+    if not isinstance(name, str):
+        return []
     reasons: list[str] = []
     if rules.get("lowercase_only") and name != name.lower():
         reasons.append("contains uppercase characters")
@@ -107,7 +109,9 @@ def _validate_name(name: str, rules: dict[str, Any]) -> list[str]:
     max_len = rules.get("max_length")
     if max_len is not None and len(name) > int(max_len):
         reasons.append(f"exceeds max length {max_len} (is {len(name)} chars)")
-    blocklist = {w.lower().strip() for w in (rules.get("reserved_blocklist") or [])}
+    # str() guards against YAML scalars that are not strings
+    # (e.g. unquoted `null` → None, `yes` → True, bare ints).
+    blocklist = {str(w).lower().strip() for w in (rules.get("reserved_blocklist") or []) if w is not None}
     if name.lower() in blocklist:
         reasons.append("is a reserved/forbidden identifier")
     return reasons
@@ -472,9 +476,9 @@ class LLMAgent:
             return self._schema_exists_cache[name]
         try:
             df = self.trino.run_query(
-                f"SELECT table_schema "
+                f"SELECT schema_name "
                 f"FROM {_ident(self._catalog)}.information_schema.schemata "
-                f"WHERE table_schema = '{_ident(name)}'"
+                f"WHERE schema_name = '{_ident(name)}'"
             )
             result = len(df) > 0
         except Exception as exc:
