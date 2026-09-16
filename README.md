@@ -50,6 +50,40 @@ uv run datalake-agent-monitor audit --json
 
 **Exit codes:** `0` = clean · `1` = warnings · `2` = errors
 
+### LLM data audit (pi)
+
+`llm-audit` walks **every schema/table declared in `standards.yaml`**, slicing
+each table into pages (Trino has no `OFFSET`, so it uses primary-key cursor
+pagination — or `ROW_NUMBER` window slicing when no key is declared), hands
+each page to a ``pi`` process in print mode (``pi -p --no-tools``) together
+with a predefined audit prompt, and parses the model's strict-JSON findings
+into `Discrepancy` objects (`category="llm"`). Pass `--schema` /
+`--table` to scope a specific audit (they override the YAML sweep):
+
+```bash
+# everything declared in standards.yaml
+datalake-agent-monitor llm-audit
+
+# a specific table only (model via $PI_MODEL or --model)
+datalake-agent-monitor llm-audit -S silver -T tbl_campus \
+    --page-size 50 --max-pages 5 --model anthropic/claude-sonnet-4-5
+```
+
+The audit prompt itself can be overridden with the `LLM_AUDIT_PROMPT`
+environment variable or `LLMAgent(prompt_template=...)`.
+
+```python
+from datalake_agent_monitor.trino_client import TrinoClient
+from datalake_agent_monitor.engines.llm_agent import LLMAgent, PiClient
+
+client   = TrinoClient()
+client.connect()
+agent    = LLMAgent(trino=client,
+                    pi=PiClient(model="anthropic/claude-sonnet-4-5"),
+                    page_size=50, max_pages=5)
+findings = agent.audit_table_data(schema="silver", table="tbl_aluno")
+```
+
 ---
 
 ## standards.yaml — your single source of truth
@@ -155,7 +189,7 @@ src/datalake_agent_monitor/
 ├── trino_client.py      # Trino connection wrapper
 ├── engines/
 │   ├── __init__.py
-│   ├── llm_agent.py     # reserved for LLM-powered audit capabilities
+│   ├── llm_agent.py     # LLM data audit — spawns pi over paginated table data
 │   └── standards_engine.py  # audit engine + Discrepancy model
 └── reporters/
     ├── __init__.py
@@ -191,3 +225,6 @@ for d in findings:
 | `TRINO_CATALOG`| Default catalog |
 | `TRINO_SCHEMA` | Default schema |
 | `TRINO_TLS`    | Set to `true` for HTTPS |
+| `PI_BIN`       | Path to the pi binary (default `pi`) — llm-audit |
+| `PI_MODEL`     | pi `--model` pattern — llm-audit |
+| `LLM_AUDIT_PROMPT` | Replace the predefined LLM audit prompt |

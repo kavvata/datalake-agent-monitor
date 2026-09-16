@@ -58,7 +58,7 @@ class Discrepancy:
         ``severity`` — ``"warning"`` or ``"error"``
     """
 
-    category:  str   # "naming" | "schema" | "table" | "column" | "row"
+    category:  str   # "naming" | "schema" | "table" | "column" | "row" | "llm"
     schema:    str   # affected schema ("" if N/A)
     table:     str = ""  # affected table  ("" if N/A)
     column:    str = ""  # affected column ("" if N/A)
