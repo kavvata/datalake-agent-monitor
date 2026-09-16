@@ -1,4 +1,4 @@
 """Audit engines — data standards compliance detection."""
-from .llm_agent import Discrepancy, LLMAgent
+from .standards_engine import Discrepancy, StandardsAgent
 
-__all__ = ["Discrepancy", "LLMAgent"]
+__all__ = ["Discrepancy", "StandardsAgent"]

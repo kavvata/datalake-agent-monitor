@@ -21,7 +21,7 @@ from rich.console import Console
 from rich.table import Table
 
 if TYPE_CHECKING:
-    from ..engines.llm_agent import Discrepancy
+    from ..engines.standards_engine import Discrepancy
 
 # ── style maps ──────────────────────────────────────────────────────────────
 _SEV:  dict[str, str] = {

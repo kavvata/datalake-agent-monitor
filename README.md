@@ -63,15 +63,29 @@ connection:
 # Naming rules — applied to all table & column names in the catalog
 naming:
   table:
-    lowercase_only:  true
-    no_spaces:       true
-    max_length:      64
+    lowercase_only:    true
+    no_spaces:         true
+    max_length:        64
+    required_prefix:   tbl    # table names must start with "tbl"
+    max_terms:         5      # "tbl" + up to 4 terms
     reserved_blocklist: [select, insert, where, group, order, user, count]
 
   column:
     lowercase_only:  true
     no_spaces:       true
     max_length:      128
+    max_terms:       5        # e.g. cd_assunto_atendimento
+    nature_prefix:
+      required: true
+      length:   2             # 2-char Natureza do Dado mnemonic
+      allowed:  [nm, nu, dt, ds, vl, id, cd, sg, dd, mm, aa, hr, dh, qt, tp, st]
+      dtypes:
+        nm: [VARCHAR, CHAR]   # allowed Trino base types per nature
+        dt: [DATE]
+        dh: [TIMESTAMP]
+        id: [BOOLEAN]
+        cd: [VARCHAR, CHAR, BIGINT, INTEGER, SMALLINT, TINYINT, DECIMAL]
+        # … one entry per allowed nature (omit the block to disable the check)
     reserved_blocklist: [select, from, where, group, order, having, limit]
 
 # Schemas and tables to audit
@@ -141,7 +155,8 @@ src/datalake_agent_monitor/
 ├── trino_client.py      # Trino connection wrapper
 ├── engines/
 │   ├── __init__.py
-│   └── llm_agent.py     # AuditAgent + Discrepancy model
+│   ├── llm_agent.py     # reserved for LLM-powered audit capabilities
+│   └── standards_engine.py  # audit engine + Discrepancy model
 └── reporters/
     ├── __init__.py
     └── console.py       # rich table + JSON output
@@ -151,12 +166,12 @@ src/datalake_agent_monitor/
 
 ```python
 from datalake_agent_monitor.trino_client import TrinoClient
-from datalake_agent_monitor.engines.llm_agent import LLMAgent, Discrepancy
+from datalake_agent_monitor.engines.standards_engine import StandardsAgent, Discrepancy
 from datalake_agent_monitor.reporters.console import ConsoleReporter
 
 client   = TrinoClient()
 client.connect()
-agent    = LLMAgent(trino=client, standards_path="standards.yaml",
+agent    = StandardsAgent(trino=client, standards_path="standards.yaml",
                     reporter=ConsoleReporter())
 findings = agent.audit()              # or audit(schema="raw") or audit(table="customers")
 

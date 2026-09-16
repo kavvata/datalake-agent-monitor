@@ -19,7 +19,7 @@ import typer
 
 from . import __version__
 from .trino_client import TrinoClient
-from .engines.llm_agent import Discrepancy, LLMAgent
+from .engines.standards_engine import Discrepancy, StandardsAgent
 from .reporters.console import ConsoleReporter
 
 
@@ -102,7 +102,7 @@ def audit(
 
     try:
         client  = _make_client()
-        agent   = LLMAgent(trino=client, standards_path=standards, reporter=reporter)
+        agent   = StandardsAgent(trino=client, standards_path=standards, reporter=reporter)
         results = agent.audit(schema=schema, table=table)
     except Exception as exc:
         if json_mode:
