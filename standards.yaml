@@ -1,0 +1,111 @@
+# ============================================================================
+# standards.yaml — Datalake Schema & Column Standards
+# ----------------------------------------------------------------------------
+# DECLARE your schemas and tables here. The auditor will:
+#
+#   1. Verify each declared schema exists in the Trino catalog
+#   2. Verify each declared table exists in that schema
+#   3. Check that declared columns exist with the expected base type
+#   4. Flag columns that exist in the table but are NOT declared here
+#   5. Audit table / column names against the naming rules above
+#   6. Flag duplicate primary-key values
+#   7. Flag NULL values in declared non-nullable columns
+#
+# Add your real schemas and tables below as you go.
+# ============================================================================
+
+version: "1"
+
+# The Trino catalog to audit (e.g. "hive", "postgres", "memory", "system")
+connection:
+  catalog: hive
+
+# ----------------------------------------------------------------------------
+# Naming rules
+# Set any rule to false (or omit it) to disable that check.
+# reserved_blocklist: names that must never appear in the catalog.
+# ----------------------------------------------------------------------------
+naming:
+  table:
+    lowercase_only: true
+    no_spaces: true
+    max_length: 64
+    reserved_blocklist:
+      - select
+      - insert
+      - update
+      - delete
+      - where
+      - group
+      - order
+      - user
+      - count
+      - sum
+      - avg
+
+  column:
+    lowercase_only: true
+    no_spaces: true
+    max_length: 128
+    reserved_blocklist:
+      - select
+      - from
+      - where
+      - group
+      - order
+      - having
+      - limit
+      - and
+      - or
+      - not
+      - null
+
+# ----------------------------------------------------------------------------
+# Schemas and tables to audit
+# ----------------------------------------------------------------------------
+# expected_columns values are BASE TYPES (case-insensitive, precision ignored):
+#   BIGINT  INTEGER  SMALLINT  TINYINT  DOUBLE  REAL  DECIMAL
+#   VARCHAR  CHAR  VARBINARY
+#   DATE  TIME  TIMESTAMP  TIMESTAMP WITH TIME ZONE
+#   BOOLEAN  JSON  ARRAY  MAP  ROW
+#
+# primary_key: list of columns forming the primary key (enables dup detection)
+# not_null:    list of columns that must never be NULL
+# ----------------------------------------------------------------------------
+schemas:
+
+  - name: raw
+    description: "Raw landing zone — as-loaded, no transformation"
+    tables:
+
+      - name: customers
+        expected_columns:
+          customer_id: BIGINT
+          first_name:  VARCHAR
+          last_name:   VARCHAR
+          email:       VARCHAR
+          created_at:  TIMESTAMP
+        primary_key: [customer_id]
+        not_null:    [customer_id, first_name, last_name]
+
+      - name: orders
+        expected_columns:
+          order_id:    BIGINT
+          customer_id: BIGINT
+          amount:      DOUBLE
+          order_date:  DATE
+          status:      VARCHAR
+        primary_key: [order_id]
+        not_null:    [order_id, customer_id]
+
+  - name: analytics
+    description: "Derived / aggregated metrics"
+    tables:
+
+      - name: daily_sales
+        expected_columns:
+          report_date: DATE
+          revenue:     DOUBLE
+          order_count: BIGINT
+        primary_key: [report_date]
+        not_null:    [report_date]

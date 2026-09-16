@@ -1,0 +1,24 @@
+[project]
+name = "datalake-agent-monitor"
+version = "0.1.0"
+description = "Data quality and discrepancy monitoring across a Trino-backed datalake"
+readme = "README.md"
+authors = [
+    { name = "kavvata", email = "gabriel.kawata@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "pandas>=3.0.5",
+    "pydantic>=2.13.5",
+    "pyyaml>=6.0.3",
+    "trino>=0.339.0",
+    "typer>=0.27.2",
+]
+
+[project.scripts]
+datalake-agent-monitor = "datalake_agent_monitor.main:app"
+monitor = "datalake_agent_monitor.main:app"
+
+[build-system]
+requires = ["uv_build>=0.12.10,<0.13.0"]
+build-backend = "uv_build"
